@@ -21,12 +21,17 @@ func RegisterRoutes(
 	healthHandler *handlers.HealthHandler,
 	authMiddleware gin.HandlerFunc,
 ) {
-	// Root health endpoint for the AWS Application Load Balancer.
+	// Kubernetes liveness endpoint.
+	router.GET("/health/live", healthHandler.CheckLiveness)
+
+	// Root readiness endpoint for the AWS Application Load Balancer.
+	router.GET("/health/ready", healthHandler.CheckHealth)
 	router.GET("/health", healthHandler.CheckHealth)
 
-	// API-prefixed health endpoint for frontend monitoring.
+	// API-prefixed health endpoints for frontend monitoring.
 	api := router.Group("/api")
 	api.GET("/health", healthHandler.CheckHealth)
+	api.GET("/health/ready", healthHandler.CheckHealth)
 
 	// Swagger documentation route remains at the root.
 	router.GET("/swagger/*any", func(c *gin.Context) {

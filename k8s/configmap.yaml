@@ -1,0 +1,23 @@
+﻿
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: starttech-backend-config
+  namespace: default
+data:
+  PORT: "8080"
+  DB_NAME: "much_todo_db"
+  JWT_EXPIRATION_HOURS: "72"
+
+  ENABLE_CACHE: "true"
+  REDIS_HOST: "master.starttech-redis.bjv1qe.eun1.cache.amazonaws.com"
+  REDIS_PORT: "6379"
+  REDIS_ADDR: "master.starttech-redis.bjv1qe.eun1.cache.amazonaws.com:6379"
+  REDIS_TLS_ENABLED: "true"
+
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+
+  COOKIE_DOMAINS: "REPLACE_WITH_PRODUCTION_DOMAIN"
+  SECURE_COOKIE: "true"
+  ALLOWED_ORIGINS: "https://REPLACE_WITH_PRODUCTION_DOMAIN"

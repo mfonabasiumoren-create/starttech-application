@@ -269,6 +269,20 @@ func TestRegisterUser(t *testing.T) {
 		assert.Equal(t, registerDTO.Username, storedUser.Username)
 		assert.NotEmpty(t, storedUser.ID)
 		assert.True(t, storedUser.CheckPasswordHash(registerDTO.Password))
+
+		// Verify that the username was successfully cached in Redis.
+		testCache := cache.NewCacheService(testCfg)
+
+		var isUsernameTaken bool
+
+		err = testCache.Get(
+			context.Background(),
+			"username-taken:johndoe",
+			&isUsernameTaken,
+		)
+
+		require.NoError(t, err, "Expected username to be present in Redis cache")
+		assert.True(t, isUsernameTaken, "Expected cached username value to be true")
 	})
 
 	t.Run("Registration with existing username", func(t *testing.T) {

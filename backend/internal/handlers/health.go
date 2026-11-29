@@ -27,42 +27,51 @@ func NewHealthHandler(db *mongo.Client, cache cache.Cache, cacheEnabled bool) *H
 	}
 }
 
-// CheckHealth godoc
-// @Summary      Show the status of server connections
-// @Description  get the status of the database and cache (if enabled)
-// @Tags         health
-// @Accept       json
-// @Produce      json
-// @Success      200  {object}  map[string]string "A map showing the status of each service"
-// @Failure      503  {object}  map[string]string "A map showing the status of each service, one or more will be 'down'"
-// @Router       /health [get]
+// CheckLiveness verifies that the application process is alive.
+func (h *HealthHandler) CheckLiveness(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"status": "alive",
+	})
+}
+
+// CheckHealth checks whether the application's dependencies are ready.
 func (h *HealthHandler) CheckHealth(c *gin.Context) {
 	status := gin.H{
 		"database": "down",
 		"cache":    "disabled",
 	}
+
 	isHealthy := true
 
-	// --- Check Database ---
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	if err := h.dbClient.Ping(ctx, nil); err == nil {
-		status["database"] = "ok"
-	} else {
+	// Check database availability.
+	if h.dbClient == nil {
 		isHealthy = false
-	}
+	} else {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
 
-	// --- Check Cache (if enabled) ---
-	if h.isCacheEnabled {
-		status["cache"] = "down" // Assume down until proven otherwise
-		ctxCache, cancelCache := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancelCache()
-
-		if err := h.cacheClient.Ping(ctxCache); err == nil {
-			status["cache"] = "ok"
+		if err := h.dbClient.Ping(ctx, nil); err == nil {
+			status["database"] = "ok"
 		} else {
 			isHealthy = false
+		}
+	}
+
+	// Check cache availability when caching is enabled.
+	if h.isCacheEnabled {
+		status["cache"] = "down"
+
+		if h.cacheClient == nil {
+			isHealthy = false
+		} else {
+			ctxCache, cancelCache := context.WithTimeout(c.Request.Context(), 2*time.Second)
+			defer cancelCache()
+
+			if err := h.cacheClient.Ping(ctxCache); err == nil {
+				status["cache"] = "ok"
+			} else {
+				isHealthy = false
+			}
 		}
 	}
 

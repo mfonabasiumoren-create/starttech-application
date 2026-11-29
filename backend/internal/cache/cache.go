@@ -2,9 +2,9 @@ package cache
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"log"
-	// "strconv"
 	"time"
 
 	"github.com/Innocent9712/much-to-do/Server/MuchToDo/internal/config"
@@ -35,24 +35,34 @@ func NewCacheService(cfg config.Config) Cache {
 	}
 
 	log.Println("Caching is enabled. Connecting to Redis...")
-	rdb := redis.NewClient(&redis.Options{
+
+	redisOptions := &redis.Options{
 		Addr:     cfg.RedisAddr,
 		Password: cfg.RedisPassword,
-		DB:       0, // use default DB
-	})
-
-	// Ping Redis to check the connection
-	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		log.Printf("Could not connect to Redis: %v. Caching will be disabled.", err)
-
-		if closeErr := rdb.Close(); closeErr != nil {
-			log.Printf("Error closing Redis client: %v", closeErr)
-		}
-
-		return &NoOpCache{}
+		DB:       0,
 	}
 
-	log.Println("Successfully connected to Redis.")
+	if cfg.RedisTLSEnabled {
+		redisOptions.TLSConfig = &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		}
+	}
+
+	rdb := redis.NewClient(redisOptions)
+
+	// Check Redis connectivity with a timeout.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		log.Printf(
+			"Redis is not currently available: %v. Retaining Redis client so readiness checks can report its status.",
+			err,
+		)
+	} else {
+		log.Println("Successfully connected to Redis.")
+	}
+
 	return &RedisCache{client: rdb}
 }
 

@@ -11,18 +11,26 @@ import (
 
 // ConnectMongo establishes a connection to MongoDB using the provided URI.
 func ConnectMongo(uri, dbName string) (*mongo.Client, error) {
-	// Set a timeout for the connection attempt.
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// Configure a longer server-selection timeout.
+	clientOptions := options.Client().
+		ApplyURI(uri).
+		SetServerSelectionTimeout(30 * time.Second).
+		SetConnectTimeout(15 * time.Second)
 
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
+	// Create the MongoDB client.
+	client, err := mongo.Connect(context.Background(), clientOptions)
 	if err != nil {
 		return nil, err
 	}
 
-	// Ping the primary node to verify that the connection is alive.
-	err = client.Ping(ctx, readpref.Primary())
-	if err != nil {
+	// Verify connectivity to the primary node.
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+
+	if err := client.Ping(ctx, readpref.Primary()); err != nil {
+		disconnectCtx, disconnectCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer disconnectCancel()
+		_ = client.Disconnect(disconnectCtx)
 		return nil, err
 	}
 
