@@ -1,6 +1,6 @@
 
 # Stage 1: Build the Go application
-FROM golang:1.27.3-alpine AS builder
+FROM golang:1.26.0-alpine AS builder
 
 WORKDIR /app
 
@@ -24,8 +24,10 @@ FROM alpine:3.22
 
 WORKDIR /app
 
-# Install CA certificates and create a non-root user
-RUN apk add --no-cache ca-certificates \
+# Update Alpine packages and install certificates
+RUN apk update \
+    && apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates \
     && addgroup -S appgroup \
     && adduser -S appuser -G appgroup
 
